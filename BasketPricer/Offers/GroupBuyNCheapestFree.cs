@@ -1,6 +1,7 @@
 namespace BasketPricer.Offers;
 
 using BasketPricer.Interfaces;
+using BasketPricer.Models;
 
 public class GroupBuyNCheapestFree : IOffer
 {
@@ -27,39 +28,55 @@ public class GroupBuyNCheapestFree : IOffer
 
     public IEnumerable<string> AffectedProducts => _eligibleProducts;
 
-    public decimal CalculateDiscount(IBasket basket, ICatalogue catalogue)
+    public OfferResult CalculateDiscount(IReadOnlyDictionary<string, int> remainingItems, ICatalogue catalogue)
     {
-        // Collect all eligible items as individual units sorted by price descending
-        var items = new List<decimal>();
+        // Collect all eligible items as (product, price) tuples sorted by price descending
+        var items = new List<(string Product, decimal Price)>();
 
         foreach (var product in _eligibleProducts)
         {
             if (!catalogue.Contains(product))
                 continue;
 
-            if (!basket.Items.TryGetValue(product, out var quantity))
+            if (!remainingItems.TryGetValue(product, out var quantity) || quantity <= 0)
                 continue;
 
             var price = catalogue.GetPrice(product);
             for (var i = 0; i < quantity; i++)
-                items.Add(price);
+                items.Add((product, price));
         }
 
         // Sort by price descending so cheapest items end up at the end of each group
-        items.Sort((a, b) => b.CompareTo(a));
+        items.Sort((a, b) => b.Price.CompareTo(a.Price));
 
         var discount = 0m;
+        var consumed = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        var totalItemsInGroups = 0;
 
         // Process in groups of _buyQuantity
         for (var i = 0; i + _buyQuantity <= items.Count; i += _buyQuantity)
         {
+            // All items in this group are consumed
+            for (var k = 0; k < _buyQuantity; k++)
+            {
+                var item = items[i + k];
+                if (!consumed.ContainsKey(item.Product))
+                    consumed[item.Product] = 0;
+                consumed[item.Product]++;
+            }
+
             // The cheapest items in the group are the last _freeQuantity items
             for (var j = 0; j < _freeQuantity; j++)
             {
-                discount += items[i + _buyQuantity - 1 - j];
+                discount += items[i + _buyQuantity - 1 - j].Price;
             }
+
+            totalItemsInGroups += _buyQuantity;
         }
 
-        return discount;
+        if (discount == 0m)
+            return OfferResult.None;
+
+        return new OfferResult(discount, consumed);
     }
 }

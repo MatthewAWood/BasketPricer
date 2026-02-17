@@ -1,6 +1,7 @@
 namespace BasketPricer.Offers;
 
 using BasketPricer.Interfaces;
+using BasketPricer.Models;
 
 public class PercentageDiscount : IOffer
 {
@@ -20,15 +21,17 @@ public class PercentageDiscount : IOffer
 
     public IEnumerable<string> AffectedProducts => new[] { _productName };
 
-    public decimal CalculateDiscount(IBasket basket, ICatalogue catalogue)
+    public OfferResult CalculateDiscount(IReadOnlyDictionary<string, int> remainingItems, ICatalogue catalogue)
     {
         if (!catalogue.Contains(_productName))
-            return 0m;
+            return OfferResult.None;
 
-        if (!basket.Items.TryGetValue(_productName, out var quantity))
-            return 0m;
+        if (!remainingItems.TryGetValue(_productName, out var quantity) || quantity <= 0)
+            return OfferResult.None;
 
         var price = catalogue.GetPrice(_productName);
-        return Math.Round(price * quantity * _percentOff / 100m, 2, MidpointRounding.AwayFromZero);
+        var discount = Math.Round(price * quantity * _percentOff / 100m, 2, MidpointRounding.AwayFromZero);
+
+        return new OfferResult(discount, new Dictionary<string, int> { { _productName, quantity } });
     }
 }

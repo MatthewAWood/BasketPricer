@@ -16,10 +16,11 @@ public class BuyNGetMFreeTests
         basket.Add("Baked Beans", 3);
 
         var offer = new BuyNGetMFree("Baked Beans", 2, 1);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
         // 1 set of 3 → 1 free → 0.99
-        Assert.Equal(0.99m, discount);
+        Assert.Equal(0.99m, result.Discount);
+        Assert.Equal(3, result.ConsumedQuantities["Baked Beans"]);
     }
 
     [Fact]
@@ -29,10 +30,11 @@ public class BuyNGetMFreeTests
         basket.Add("Baked Beans", 4);
 
         var offer = new BuyNGetMFree("Baked Beans", 2, 1);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
-        // 4 / 3 = 1 complete set → 1 free → 0.99
-        Assert.Equal(0.99m, discount);
+        // 4 / 3 = 1 complete set → 1 free → 0.99, consumes 3
+        Assert.Equal(0.99m, result.Discount);
+        Assert.Equal(3, result.ConsumedQuantities["Baked Beans"]);
     }
 
     [Fact]
@@ -42,10 +44,11 @@ public class BuyNGetMFreeTests
         basket.Add("Baked Beans", 6);
 
         var offer = new BuyNGetMFree("Baked Beans", 2, 1);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
         // 6 / 3 = 2 complete sets → 2 free → 1.98
-        Assert.Equal(1.98m, discount);
+        Assert.Equal(1.98m, result.Discount);
+        Assert.Equal(6, result.ConsumedQuantities["Baked Beans"]);
     }
 
     [Fact]
@@ -55,10 +58,11 @@ public class BuyNGetMFreeTests
         basket.Add("Baked Beans", 9);
 
         var offer = new BuyNGetMFree("Baked Beans", 2, 1);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
         // 9 / 3 = 3 complete sets → 3 free → 2.97
-        Assert.Equal(2.97m, discount);
+        Assert.Equal(2.97m, result.Discount);
+        Assert.Equal(9, result.ConsumedQuantities["Baked Beans"]);
     }
 
     [Fact]
@@ -68,9 +72,9 @@ public class BuyNGetMFreeTests
         basket.Add("Baked Beans", 1);
 
         var offer = new BuyNGetMFree("Baked Beans", 2, 1);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
-        Assert.Equal(0m, discount);
+        Assert.Equal(0m, result.Discount);
     }
 
     [Fact]
@@ -80,9 +84,9 @@ public class BuyNGetMFreeTests
         basket.Add("Baked Beans", 2);
 
         var offer = new BuyNGetMFree("Baked Beans", 2, 1);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
-        Assert.Equal(0m, discount);
+        Assert.Equal(0m, result.Discount);
     }
 
     [Fact]
@@ -91,9 +95,9 @@ public class BuyNGetMFreeTests
         var basket = new Basket();
 
         var offer = new BuyNGetMFree("Baked Beans", 2, 1);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
-        Assert.Equal(0m, discount);
+        Assert.Equal(0m, result.Discount);
     }
 
     [Fact]
@@ -104,9 +108,9 @@ public class BuyNGetMFreeTests
         basket.Add("Baked Beans", 3);
 
         var offer = new BuyNGetMFree("Baked Beans", 2, 1);
-        var discount = offer.CalculateDiscount(basket, catalogue);
+        var result = offer.CalculateDiscount(basket.Items, catalogue);
 
-        Assert.Equal(0m, discount);
+        Assert.Equal(0m, result.Discount);
     }
 
     [Fact]

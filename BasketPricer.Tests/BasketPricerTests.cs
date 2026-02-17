@@ -86,24 +86,49 @@ public class BasketPricerTests
     }
 
     [Fact]
-    public void MultipleOffersOnSameProduct_BestOfferWins()
+    public void MultipleOffersOnSameProduct_LeftoversGetNextOffer()
     {
         var basket = new Basket();
         basket.Add("Sardines", 4);
 
         var offers = new IOffer[]
         {
-            new PercentageDiscount("Sardines", 25m),  // 1.89 * 4 * 0.25 = 1.89
-            new BuyNGetMFree("Sardines", 2, 1)         // 4 / 3 = 1 set → 1.89
+            new PercentageDiscount("Sardines", 25m),  // on all 4: 1.89 * 4 * 0.25 = 1.89
+            new BuyNGetMFree("Sardines", 2, 1)         // 4 / 3 = 1 set → 1.89, consumes 3
         };
 
         var result = _pricer.CalculatePrice(basket, _catalogue, offers);
 
-        // Both give 1.89 discount. Best-first ordering picks whichever comes first at same value.
-        // Either way, only one should apply, giving discount of 1.89
+        // Both give 1.89 on full basket — tie broken by fewer consumed (BuyNGetMFree consumes 3).
+        // BuyNGetMFree applies first: 1.89 discount, consumes 3, leaves 1.
+        // PercentageDiscount then gets 1 sardine: 1.89 * 0.25 = 0.47
+        // Total discount: 1.89 + 0.47 = 2.36
         Assert.Equal(7.56m, result.SubTotal);
-        Assert.Equal(1.89m, result.Discount);
-        Assert.Equal(5.67m, result.Total);
+        Assert.Equal(2.36m, result.Discount);
+        Assert.Equal(5.20m, result.Total);
+    }
+
+    [Fact]
+    public void LeftoverItems_GetSubsequentOfferDiscount()
+    {
+        // 4 beans with buy-2-get-1-free AND 20% off
+        // BuyNGetMFree consumes 3 beans (discount = 0.99), leaves 1
+        // PercentageDiscount gets the remaining 1 bean: 0.99 * 0.20 = 0.198 → 0.20
+        // Total discount: 0.99 + 0.20 = 1.19
+        var basket = new Basket();
+        basket.Add("Baked Beans", 4);
+
+        var offers = new IOffer[]
+        {
+            new BuyNGetMFree("Baked Beans", 2, 1),
+            new PercentageDiscount("Baked Beans", 20m)
+        };
+
+        var result = _pricer.CalculatePrice(basket, _catalogue, offers);
+
+        Assert.Equal(3.96m, result.SubTotal);
+        Assert.Equal(1.19m, result.Discount);
+        Assert.Equal(2.77m, result.Total);
     }
 
     // ===== Integration tests from the brief =====

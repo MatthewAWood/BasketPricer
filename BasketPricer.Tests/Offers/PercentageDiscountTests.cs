@@ -17,10 +17,11 @@ public class PercentageDiscountTests
         basket.Add("Sardines", 2);
 
         var offer = new PercentageDiscount("Sardines", 25m);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
         // 1.89 * 2 * 0.25 = 0.945, rounded to 0.95
-        Assert.Equal(0.95m, discount);
+        Assert.Equal(0.95m, result.Discount);
+        Assert.Equal(2, result.ConsumedQuantities["Sardines"]);
     }
 
     [Fact]
@@ -30,9 +31,9 @@ public class PercentageDiscountTests
         basket.Add("Baked Beans");
 
         var offer = new PercentageDiscount("Sardines", 25m);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
-        Assert.Equal(0m, discount);
+        Assert.Equal(0m, result.Discount);
     }
 
     [Fact]
@@ -46,9 +47,9 @@ public class PercentageDiscountTests
         basket.Add("Sardines");
 
         var offer = new PercentageDiscount("Sardines", 25m);
-        var discount = offer.CalculateDiscount(basket, catalogue);
+        var result = offer.CalculateDiscount(basket.Items, catalogue);
 
-        Assert.Equal(0m, discount);
+        Assert.Equal(0m, result.Discount);
     }
 
     [Fact]
@@ -58,10 +59,11 @@ public class PercentageDiscountTests
         basket.Add("Sardines", 1);
 
         var offer = new PercentageDiscount("Sardines", 25m);
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
         // 1.89 * 0.25 = 0.4725, rounded to 0.47
-        Assert.Equal(0.47m, discount);
+        Assert.Equal(0.47m, result.Discount);
+        Assert.Equal(1, result.ConsumedQuantities["Sardines"]);
     }
 
     [Fact]

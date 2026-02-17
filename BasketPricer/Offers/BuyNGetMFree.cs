@@ -1,6 +1,7 @@
 namespace BasketPricer.Offers;
 
 using BasketPricer.Interfaces;
+using BasketPricer.Models;
 
 public class BuyNGetMFree : IOffer
 {
@@ -24,18 +25,24 @@ public class BuyNGetMFree : IOffer
 
     public IEnumerable<string> AffectedProducts => new[] { _productName };
 
-    public decimal CalculateDiscount(IBasket basket, ICatalogue catalogue)
+    public OfferResult CalculateDiscount(IReadOnlyDictionary<string, int> remainingItems, ICatalogue catalogue)
     {
         if (!catalogue.Contains(_productName))
-            return 0m;
+            return OfferResult.None;
 
-        if (!basket.Items.TryGetValue(_productName, out var quantity))
-            return 0m;
+        if (!remainingItems.TryGetValue(_productName, out var quantity) || quantity <= 0)
+            return OfferResult.None;
 
         var groupSize = _buyQuantity + _freeQuantity;
         var completeSets = quantity / groupSize;
-        var price = catalogue.GetPrice(_productName);
 
-        return completeSets * _freeQuantity * price;
+        if (completeSets == 0)
+            return OfferResult.None;
+
+        var price = catalogue.GetPrice(_productName);
+        var discount = completeSets * _freeQuantity * price;
+        var consumed = completeSets * groupSize;
+
+        return new OfferResult(discount, new Dictionary<string, int> { { _productName, consumed } });
     }
 }

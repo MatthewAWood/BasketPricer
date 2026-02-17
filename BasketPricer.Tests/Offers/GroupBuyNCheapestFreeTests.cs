@@ -23,13 +23,16 @@ public class GroupBuyNCheapestFreeTests
         var offer = new GroupBuyNCheapestFree(3, 1,
             new[] { "Shampoo (Large)", "Shampoo (Medium)", "Shampoo (Small)" });
 
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
         // Sorted descending: 3.50, 3.50, 3.50, 2.50, 2.00, 2.00
         // Group 1: 3.50, 3.50, 3.50 → cheapest free = 3.50
         // Group 2: 2.50, 2.00, 2.00 → cheapest free = 2.00
         // Total discount = 5.50
-        Assert.Equal(5.50m, discount);
+        Assert.Equal(5.50m, result.Discount);
+        Assert.Equal(3, result.ConsumedQuantities["Shampoo (Large)"]);
+        Assert.Equal(1, result.ConsumedQuantities["Shampoo (Medium)"]);
+        Assert.Equal(2, result.ConsumedQuantities["Shampoo (Small)"]);
     }
 
     [Fact]
@@ -43,10 +46,13 @@ public class GroupBuyNCheapestFreeTests
         var offer = new GroupBuyNCheapestFree(3, 1,
             new[] { "Shampoo (Large)", "Shampoo (Medium)", "Shampoo (Small)" });
 
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
         // 3.50, 2.50, 2.00 → cheapest free = 2.00
-        Assert.Equal(2.00m, discount);
+        Assert.Equal(2.00m, result.Discount);
+        Assert.Equal(1, result.ConsumedQuantities["Shampoo (Large)"]);
+        Assert.Equal(1, result.ConsumedQuantities["Shampoo (Medium)"]);
+        Assert.Equal(1, result.ConsumedQuantities["Shampoo (Small)"]);
     }
 
     [Fact]
@@ -59,9 +65,9 @@ public class GroupBuyNCheapestFreeTests
         var offer = new GroupBuyNCheapestFree(3, 1,
             new[] { "Shampoo (Large)", "Shampoo (Medium)", "Shampoo (Small)" });
 
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
-        Assert.Equal(0m, discount);
+        Assert.Equal(0m, result.Discount);
     }
 
     [Fact]
@@ -72,9 +78,9 @@ public class GroupBuyNCheapestFreeTests
         var offer = new GroupBuyNCheapestFree(3, 1,
             new[] { "Shampoo (Large)", "Shampoo (Medium)", "Shampoo (Small)" });
 
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
-        Assert.Equal(0m, discount);
+        Assert.Equal(0m, result.Discount);
     }
 
     [Fact]
@@ -87,12 +93,15 @@ public class GroupBuyNCheapestFreeTests
         var offer = new GroupBuyNCheapestFree(3, 1,
             new[] { "Shampoo (Large)", "Shampoo (Medium)", "Shampoo (Small)" });
 
-        var discount = offer.CalculateDiscount(basket, _catalogue);
+        var result = offer.CalculateDiscount(basket.Items, _catalogue);
 
         // Sorted: 3.50, 3.50, 2.50, 2.50
         // Group 1: 3.50, 3.50, 2.50 → cheapest free = 2.50
         // Remainder: 2.50 (not enough for another group)
-        Assert.Equal(2.50m, discount);
+        Assert.Equal(2.50m, result.Discount);
+        // Only 3 items consumed (2 Large + 1 Medium), 1 Medium left over
+        Assert.Equal(2, result.ConsumedQuantities["Shampoo (Large)"]);
+        Assert.Equal(1, result.ConsumedQuantities["Shampoo (Medium)"]);
     }
 
     [Fact]
@@ -108,10 +117,11 @@ public class GroupBuyNCheapestFreeTests
         var offer = new GroupBuyNCheapestFree(3, 1,
             new[] { "Shampoo (Large)", "Shampoo (Medium)", "Shampoo (Small)" });
 
-        var discount = offer.CalculateDiscount(basket, catalogue);
+        var result = offer.CalculateDiscount(basket.Items, catalogue);
 
         // 3.50, 3.50, 3.50 → cheapest free = 3.50
-        Assert.Equal(3.50m, discount);
+        Assert.Equal(3.50m, result.Discount);
+        Assert.Equal(3, result.ConsumedQuantities["Shampoo (Large)"]);
     }
 
     [Fact]

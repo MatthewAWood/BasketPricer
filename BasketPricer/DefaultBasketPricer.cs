@@ -25,34 +25,54 @@ public class DefaultBasketPricer : IBasketPricer
 
     private static decimal CalculateBestDiscounts(IBasket basket, ICatalogue catalogue, IEnumerable<IOffer> offers)
     {
-        var offerList = offers.ToList();
-
-        // Calculate each offer's discount
-        var offerDiscounts = offerList
-            .Select(offer => new
-            {
-                Offer = offer,
-                Discount = offer.CalculateDiscount(basket, catalogue),
-                Products = new HashSet<string>(offer.AffectedProducts, StringComparer.OrdinalIgnoreCase)
-            })
-            .Where(x => x.Discount > 0)
-            .OrderByDescending(x => x.Discount) //Largest discounts first
-            .ToList();
-
-        // Track which products have already been claimed by a winning offer
-        var claimedProducts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var remainingItems = new Dictionary<string, int>(basket.Items, StringComparer.OrdinalIgnoreCase);
+        var availableOffers = offers.ToList();
         var totalDiscount = 0m;
 
-        //Iterate over the available discounts, largest to smallest, and mark a product as claimed once it has had the best discount applied.
-        foreach (var entry in offerDiscounts)
+        while (availableOffers.Count > 0)
         {
-            // If any of this offer's products are already claimed, skip it
-            if (entry.Products.Any(p => claimedProducts.Contains(p)))
-                continue;
+            IOffer? bestOffer = null;
+            OfferResult? bestResult = null;
 
-            totalDiscount += entry.Discount;
-            foreach (var product in entry.Products)
-                claimedProducts.Add(product);
+            foreach (var offer in availableOffers)
+            {
+                var result = offer.CalculateDiscount(remainingItems, catalogue);
+
+                if (result.Discount <= 0)
+                    continue;
+
+                // Defensive: discount > 0 but no consumed quantities
+                if (result.ConsumedQuantities.Count == 0)
+                    throw new InvalidOperationException(
+                        $"Offer '{offer.Description}' returned a discount of {result.Discount} but consumed no items.");
+
+                if (bestResult == null
+                    || result.Discount > bestResult.Discount
+                    || (result.Discount == bestResult.Discount
+                        && result.ConsumedQuantities.Values.Sum() < bestResult.ConsumedQuantities.Values.Sum()))
+                {
+                    bestOffer = offer;
+                    bestResult = result;
+                }
+            }
+
+            if (bestOffer == null || bestResult == null)
+                break;
+
+            // Apply the best offer: subtract consumed quantities
+            foreach (var (product, consumed) in bestResult.ConsumedQuantities)
+            {
+                if (!remainingItems.TryGetValue(product, out var remaining) || consumed > remaining)
+                    throw new InvalidOperationException(
+                        $"Offer '{bestOffer.Description}' tried to consume {consumed} of '{product}' but only {(remainingItems.TryGetValue(product, out var r) ? r : 0)} remain.");
+
+                remainingItems[product] = remaining - consumed;
+                if (remainingItems[product] == 0)
+                    remainingItems.Remove(product);
+            }
+
+            totalDiscount += bestResult.Discount;
+            availableOffers.Remove(bestOffer);
         }
 
         return totalDiscount;
