@@ -64,7 +64,7 @@ The library is built around four interfaces:
 
 When multiple offers compete for the same products, the pricer uses an iterative greedy algorithm:
 
-1. Evaluate all offers against the remaining items in the basket.
+1. Evaluate applicable offers against the remaining items in the basket.
 2. Select the offer giving the highest discount (ties broken by fewest items consumed).
 3. Subtract that offer's consumed items from the remaining pool.
 4. Repeat until no offer produces a discount.
