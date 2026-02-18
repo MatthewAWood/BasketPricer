@@ -26,55 +26,109 @@ public class DefaultBasketPricer : IBasketPricer
     private static decimal CalculateBestDiscounts(IBasket basket, ICatalogue catalogue, IEnumerable<IOffer> offers)
     {
         var remainingItems = new Dictionary<string, int>(basket.Items, StringComparer.OrdinalIgnoreCase);
-        var availableOffers = offers.ToList();
+        var productToOffers = BuildOfferIndex(offers);
+        var usedOffers = new HashSet<IOffer>();
         var totalDiscount = 0m;
 
-        while (availableOffers.Count > 0)
+        while (true)
         {
-            IOffer? bestOffer = null;
-            OfferResult? bestResult = null;
+            var candidates = FindCandidateOffers(remainingItems, productToOffers, usedOffers);
+            if (candidates.Count == 0)
+                break;
 
-            foreach (var offer in availableOffers)
-            {
-                var result = offer.CalculateDiscount(remainingItems, catalogue);
-
-                if (result.Discount <= 0)
-                    continue;
-
-                // Defensive: discount > 0 but no consumed quantities
-                if (result.ConsumedQuantities.Count == 0)
-                    throw new InvalidOperationException(
-                        $"Offer '{offer.Description}' returned a discount of {result.Discount} but consumed no items.");
-
-                if (bestResult == null
-                    || result.Discount > bestResult.Discount
-                    || (result.Discount == bestResult.Discount
-                        && result.ConsumedQuantities.Values.Sum() < bestResult.ConsumedQuantities.Values.Sum()))
-                {
-                    bestOffer = offer;
-                    bestResult = result;
-                }
-            }
-
+            var (bestOffer, bestResult) = FindBestOffer(candidates, remainingItems, catalogue);
             if (bestOffer == null || bestResult == null)
                 break;
 
-            // Apply the best offer: subtract consumed quantities
-            foreach (var (product, consumed) in bestResult.ConsumedQuantities)
-            {
-                if (!remainingItems.TryGetValue(product, out var remaining) || consumed > remaining)
-                    throw new InvalidOperationException(
-                        $"Offer '{bestOffer.Description}' tried to consume {consumed} of '{product}' but only {(remainingItems.TryGetValue(product, out var r) ? r : 0)} remain.");
-
-                remainingItems[product] = remaining - consumed;
-                if (remainingItems[product] == 0)
-                    remainingItems.Remove(product);
-            }
-
+            ApplyOffer(bestOffer, bestResult, remainingItems);
             totalDiscount += bestResult.Discount;
-            availableOffers.Remove(bestOffer);
+            usedOffers.Add(bestOffer);
         }
 
         return totalDiscount;
+    }
+
+    private static Dictionary<string, HashSet<IOffer>> BuildOfferIndex(IEnumerable<IOffer> offers)
+    {
+        var index = new Dictionary<string, HashSet<IOffer>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var offer in offers)
+        {
+            foreach (var product in offer.AffectedProducts)
+            {
+                if (!index.TryGetValue(product, out var set))
+                {
+                    set = new HashSet<IOffer>();
+                    index[product] = set;
+                }
+                set.Add(offer);
+            }
+        }
+        return index;
+    }
+
+    private static HashSet<IOffer> FindCandidateOffers(
+        Dictionary<string, int> remainingItems,
+        Dictionary<string, HashSet<IOffer>> productToOffers,
+        HashSet<IOffer> usedOffers)
+    {
+        var candidates = new HashSet<IOffer>();
+        foreach (var product in remainingItems.Keys)
+        {
+            if (productToOffers.TryGetValue(product, out var set))
+            {
+                foreach (var offer in set)
+                {
+                    if (!usedOffers.Contains(offer))
+                        candidates.Add(offer);
+                }
+            }
+        }
+        return candidates;
+    }
+
+    private static (IOffer?, OfferResult?) FindBestOffer(
+        HashSet<IOffer> candidates,
+        Dictionary<string, int> remainingItems,
+        ICatalogue catalogue)
+    {
+        IOffer? bestOffer = null;
+        OfferResult? bestResult = null;
+
+        foreach (var offer in candidates)
+        {
+            var result = offer.CalculateDiscount(remainingItems, catalogue);
+
+            if (result.Discount <= 0)
+                continue;
+
+            if (result.ConsumedQuantities.Count == 0)
+                throw new InvalidOperationException(
+                    $"Offer '{offer.Description}' returned a discount of {result.Discount} but consumed no items.");
+
+            if (bestResult == null
+                || result.Discount > bestResult.Discount
+                || (result.Discount == bestResult.Discount
+                    && result.ConsumedQuantities.Values.Sum() < bestResult.ConsumedQuantities.Values.Sum()))
+            {
+                bestOffer = offer;
+                bestResult = result;
+            }
+        }
+
+        return (bestOffer, bestResult);
+    }
+
+    private static void ApplyOffer(IOffer offer, OfferResult result, Dictionary<string, int> remainingItems)
+    {
+        foreach (var (product, consumed) in result.ConsumedQuantities)
+        {
+            if (!remainingItems.TryGetValue(product, out var remaining) || consumed > remaining)
+                throw new InvalidOperationException(
+                    $"Offer '{offer.Description}' tried to consume {consumed} of '{product}' but only {(remainingItems.TryGetValue(product, out var r) ? r : 0)} remain.");
+
+            remainingItems[product] = remaining - consumed;
+            if (remainingItems[product] == 0)
+                remainingItems.Remove(product);
+        }
     }
 }
