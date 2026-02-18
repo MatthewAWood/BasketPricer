@@ -76,7 +76,7 @@ public class GroupBuyNCheapestFreeTests
         var basket = new Basket();
 
         var offer = new GroupBuyNCheapestFree(3, 1,
-            new[] { "Shampoo (Large)", "Shampoo (Medium)", "Shampoo (Small)" });
+            ["Shampoo (Large)", "Shampoo (Medium)", "Shampoo (Small)"]);
 
         var result = offer.CalculateDiscount(basket.Items, _catalogue);
 

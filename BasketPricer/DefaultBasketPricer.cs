@@ -32,21 +32,17 @@ public class DefaultBasketPricer : IBasketPricer
     private static decimal CalculateBestDiscounts(IBasket basket, ICatalogue catalogue, IEnumerable<IOffer> offers)
     {
         var remainingItems = new Dictionary<string, int>(basket.Items, StringComparer.OrdinalIgnoreCase);
-        var productToOffers = BuildOfferIndex(offers);
-        var usedOffers = new HashSet<IOffer>();
+        var candidateOffers = FindCandidateOffers(remainingItems, BuildOfferIndex(offers));
         var totalDiscount = 0m;
 
-        var candidates = FindCandidateOffers(remainingItems, productToOffers, usedOffers);
-        var best = FindBestOffer(candidates, remainingItems, catalogue);
+        var bestOffer = FindBestOffer(candidateOffers, remainingItems, catalogue);
 
-        while (best != null)
+        while (bestOffer != null)
         {
-            ApplyOffer(best.Offer, best.Result, remainingItems);
-            totalDiscount += best.Result.Discount;
-            usedOffers.Add(best.Offer);
+            ApplyOffer(bestOffer.Offer, bestOffer.Result, remainingItems);
+            totalDiscount += bestOffer.Result.Discount;
 
-            candidates = FindCandidateOffers(remainingItems, productToOffers, usedOffers);
-            best = FindBestOffer(candidates, remainingItems, catalogue);
+            bestOffer = FindBestOffer(candidateOffers, remainingItems, catalogue);
         }
 
         return totalDiscount;
@@ -75,13 +71,11 @@ public class DefaultBasketPricer : IBasketPricer
     }
 
     /// <summary>
-    /// Returns the subset of unused offers that have at least one affected product
-    /// still present in the remaining items.
+    /// Returns the set of offers that have at least one affected product in the basket.
     /// </summary>
     private static HashSet<IOffer> FindCandidateOffers(
         Dictionary<string, int> remainingItems,
-        Dictionary<string, HashSet<IOffer>> productToOffers,
-        HashSet<IOffer> usedOffers)
+        Dictionary<string, HashSet<IOffer>> productToOffers)
     {
         var candidates = new HashSet<IOffer>();
         foreach (var product in remainingItems.Keys)
@@ -89,10 +83,7 @@ public class DefaultBasketPricer : IBasketPricer
             if (productToOffers.TryGetValue(product, out var set))
             {
                 foreach (var offer in set)
-                {
-                    if (!usedOffers.Contains(offer))
-                        candidates.Add(offer);
-                }
+                    candidates.Add(offer);
             }
         }
         return candidates;
