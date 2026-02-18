@@ -23,6 +23,11 @@ public class DefaultBasketPricer : IBasketPricer
         return new PricingResult(subTotal, discount, total);
     }
 
+    /// <summary>
+    /// Iterative greedy algorithm: each round picks the highest-value offer,
+    /// subtracts its consumed items, and repeats until no offer yields a discount.
+    /// Ties are broken by fewest items consumed to leave more for subsequent offers.
+    /// </summary>
     private static decimal CalculateBestDiscounts(IBasket basket, ICatalogue catalogue, IEnumerable<IOffer> offers)
     {
         var remainingItems = new Dictionary<string, int>(basket.Items, StringComparer.OrdinalIgnoreCase);
@@ -48,6 +53,10 @@ public class DefaultBasketPricer : IBasketPricer
         return totalDiscount;
     }
 
+    /// <summary>
+    /// Builds a reverse index mapping each product name to the set of offers that affect it,
+    /// so we only evaluate offers relevant to the current basket contents.
+    /// </summary>
     private static Dictionary<string, HashSet<IOffer>> BuildOfferIndex(IEnumerable<IOffer> offers)
     {
         var index = new Dictionary<string, HashSet<IOffer>>(StringComparer.OrdinalIgnoreCase);
@@ -66,6 +75,10 @@ public class DefaultBasketPricer : IBasketPricer
         return index;
     }
 
+    /// <summary>
+    /// Returns the subset of unused offers that have at least one affected product
+    /// still present in the remaining items.
+    /// </summary>
     private static HashSet<IOffer> FindCandidateOffers(
         Dictionary<string, int> remainingItems,
         Dictionary<string, HashSet<IOffer>> productToOffers,
@@ -86,6 +99,10 @@ public class DefaultBasketPricer : IBasketPricer
         return candidates;
     }
 
+    /// <summary>
+    /// Evaluates each candidate offer and returns the one with the highest discount.
+    /// On equal discounts, prefers the offer consuming fewer items.
+    /// </summary>
     private static (IOffer?, OfferResult?) FindBestOffer(
         HashSet<IOffer> candidates,
         Dictionary<string, int> remainingItems,
@@ -118,6 +135,10 @@ public class DefaultBasketPricer : IBasketPricer
         return (bestOffer, bestResult);
     }
 
+    /// <summary>
+    /// Subtracts the offer's consumed quantities from the remaining items.
+    /// Throws if the offer attempts to consume more than what is available.
+    /// </summary>
     private static void ApplyOffer(IOffer offer, OfferResult result, Dictionary<string, int> remainingItems)
     {
         foreach (var (product, consumed) in result.ConsumedQuantities)
