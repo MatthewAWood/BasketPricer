@@ -5,6 +5,7 @@ using BasketPricer.Models;
 
 public class DefaultBasketPricer : IBasketPricer
 {
+    private record OfferSelection(IOffer Offer, OfferResult Result);
     public PricingResult CalculatePrice(IBasket basket, ICatalogue catalogue, IEnumerable<IOffer> offers)
     {
         var subTotal = 0m;
@@ -35,19 +36,17 @@ public class DefaultBasketPricer : IBasketPricer
         var usedOffers = new HashSet<IOffer>();
         var totalDiscount = 0m;
 
-        while (true)
+        var candidates = FindCandidateOffers(remainingItems, productToOffers, usedOffers);
+        var best = FindBestOffer(candidates, remainingItems, catalogue);
+
+        while (best != null)
         {
-            var candidates = FindCandidateOffers(remainingItems, productToOffers, usedOffers);
-            if (candidates.Count == 0)
-                break;
+            ApplyOffer(best.Offer, best.Result, remainingItems);
+            totalDiscount += best.Result.Discount;
+            usedOffers.Add(best.Offer);
 
-            var (bestOffer, bestResult) = FindBestOffer(candidates, remainingItems, catalogue);
-            if (bestOffer == null || bestResult == null)
-                break;
-
-            ApplyOffer(bestOffer, bestResult, remainingItems);
-            totalDiscount += bestResult.Discount;
-            usedOffers.Add(bestOffer);
+            candidates = FindCandidateOffers(remainingItems, productToOffers, usedOffers);
+            best = FindBestOffer(candidates, remainingItems, catalogue);
         }
 
         return totalDiscount;
@@ -103,13 +102,12 @@ public class DefaultBasketPricer : IBasketPricer
     /// Evaluates each candidate offer and returns the one with the highest discount.
     /// On equal discounts, prefers the offer consuming fewer items.
     /// </summary>
-    private static (IOffer?, OfferResult?) FindBestOffer(
+    private static OfferSelection? FindBestOffer(
         HashSet<IOffer> candidates,
         Dictionary<string, int> remainingItems,
         ICatalogue catalogue)
     {
-        IOffer? bestOffer = null;
-        OfferResult? bestResult = null;
+        OfferSelection? best = null;
 
         foreach (var offer in candidates)
         {
@@ -122,24 +120,26 @@ public class DefaultBasketPricer : IBasketPricer
                 throw new InvalidOperationException(
                     $"Offer '{offer.Description}' returned a discount of {result.Discount} but consumed no items.");
 
-            if (bestResult == null
-                || result.Discount > bestResult.Discount
-                || (result.Discount == bestResult.Discount
-                    && result.ConsumedQuantities.Values.Sum() < bestResult.ConsumedQuantities.Values.Sum()))
+            if (best == null
+                || result.Discount > best.Result.Discount
+                || (result.Discount == best.Result.Discount
+                    && result.ConsumedQuantities.Values.Sum() < best.Result.ConsumedQuantities.Values.Sum()))
             {
-                bestOffer = offer;
-                bestResult = result;
+                best = new OfferSelection(offer, result);
             }
         }
 
-        return (bestOffer, bestResult);
+        return best;
     }
 
     /// <summary>
     /// Subtracts the offer's consumed quantities from the remaining items.
     /// Throws if the offer attempts to consume more than what is available.
     /// </summary>
-    private static void ApplyOffer(IOffer offer, OfferResult result, Dictionary<string, int> remainingItems)
+    private static void ApplyOffer(
+        IOffer offer,
+        OfferResult result,
+        Dictionary<string, int> remainingItems)
     {
         foreach (var (product, consumed) in result.ConsumedQuantities)
         {
